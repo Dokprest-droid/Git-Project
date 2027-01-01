@@ -71,6 +71,16 @@ namespace datastructures {
             return data[index];
         }
 
+        const T& get(int index) const {
+            if (index < 0 || index >= count)
+                throw core::IndexException("Invalid index");
+
+            return data[index];
+        }
+
+        const T* begin() const { return data; }
+        const T* end() const { return data + count; }
+
         void removeAt(int index) {
             if (index < 0 || index >= count)
                 throw core::IndexException("Invalid index");
