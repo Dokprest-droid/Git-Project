@@ -4,3 +4,7 @@ out/
 .mygit/
 *.exe
 *.obj
+CMakeSettings.json
+CMakeUserPresets.json
+CMakeFiles/
+CMakeCache.txt
