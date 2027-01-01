@@ -1,234 +1,30 @@
 #pragma once
-
 namespace datastructures {
-
-    template<typename K, typename V>
-    class AVLTree {
-    private:
-        struct Node {
-            K key;
-            V value;
-            int height;
-            Node* left;
-            Node* right;
-        };
-
-        Node* root = nullptr;
-        int count = 0;
-
-        int height(Node* node) const {
-            return node ? node->height : 0;
-        }
-
-        void updateHeight(Node* node) {
-            int l = height(node->left);
-            int r = height(node->right);
-
-            node->height = 1 + (l > r ? l : r);
-        }
-
-        int balance(Node* node) const {
-            return height(node->left) - height(node->right);
-        }
-
-        Node* rotateRight(Node* y) {
-            Node* x = y->left;
-
-            y->left = x->right;
-            x->right = y;
-
-            updateHeight(y);
-            updateHeight(x);
-
-            return x;
-        }
-
-        Node* rotateLeft(Node* x) {
-            Node* y = x->right;
-
-            x->right = y->left;
-            y->left = x;
-
-            updateHeight(x);
-            updateHeight(y);
-
-            return y;
-        }
-
-        Node* rebalance(Node* node) {
-            updateHeight(node);
-
-            if (balance(node) > 1) {
-                if (balance(node->left) < 0)
-                    node->left = rotateLeft(node->left);
-
-                return rotateRight(node);
-            }
-
-            if (balance(node) < -1) {
-                if (balance(node->right) > 0)
-                    node->right = rotateRight(node->right);
-
-                return rotateLeft(node);
-            }
-
-            return node;
-        }
-
-        Node* insertNode(Node* node, const K& key, const V& value) {
-            if (!node) {
-                count++;
-                return new Node{ key, value, 1, nullptr, nullptr };
-            }
-
-            if (key < node->key)
-                node->left = insertNode(node->left, key, value);
-            else if (key > node->key)
-                node->right = insertNode(node->right, key, value);
-            else {
-                node->value = value;
-                return node;
-            }
-
-            return rebalance(node);
-        }
-
-        Node* removeNode(Node* node, const K& key) {
-            if (!node)
-                return nullptr;
-
-            if (key < node->key)
-                node->left = removeNode(node->left, key);
-            else if (key > node->key)
-                node->right = removeNode(node->right, key);
-            else {
-                if (!node->left || !node->right) {
-                    Node* child = node->left ? node->left : node->right;
-
-                    delete node;
-                    count--;
-                    return child;
-                }
-
-                Node* successor = node->right;
-
-                while (successor->left)
-                    successor = successor->left;
-
-                node->key = successor->key;
-                node->value = successor->value;
-
-                node->right = removeNode(node->right, successor->key);
-            }
-
-            return rebalance(node);
-        }
-
-        Node* findNode(const K& key) const {
-            Node* node = root;
-
-            while (node) {
-                if (key == node->key)
-                    return node;
-
-                node = key < node->key ? node->left : node->right;
-            }
-
-            return nullptr;
-        }
-
-        void destroy(Node* node) {
-            if (!node)
-                return;
-
-            destroy(node->left);
-            destroy(node->right);
-            delete node;
-        }
-
-        Node* clone(const Node* node) {
-            if (!node)
-                return nullptr;
-
-            return new Node{
-                node->key,
-                node->value,
-                node->height,
-                clone(node->left),
-                clone(node->right)
-            };
-        }
-
-        template<typename F>
-        void inOrder(const Node* node, F& visit) const {
-            if (!node)
-                return;
-
-            inOrder(node->left, visit);
-            visit(node->key, node->value);
-            inOrder(node->right, visit);
-        }
-
-    public:
-        AVLTree() = default;
-
-        AVLTree(const AVLTree& other) {
-            root = clone(other.root);
-            count = other.count;
-        }
-
-        AVLTree& operator=(const AVLTree& other) {
-            if (this != &other) {
-                clear();
-                root = clone(other.root);
-                count = other.count;
-            }
-
-            return *this;
-        }
-
-        ~AVLTree() {
-            clear();
-        }
-
-        void put(const K& key, const V& value) {
-            root = insertNode(root, key, value);
-        }
-
-        V* find(const K& key) {
-            Node* node = findNode(key);
-            return node ? &node->value : nullptr;
-        }
-
-        const V* find(const K& key) const {
-            const Node* node = findNode(key);
-            return node ? &node->value : nullptr;
-        }
-
-        bool remove(const K& key) {
-            int oldCount = count;
-            root = removeNode(root, key);
-
-            return count < oldCount;
-        }
-
-        template<typename F>
-        void forEach(F visit) const {
-            inOrder(root, visit);
-        }
-
-        int size() const {
-            return count;
-        }
-
-        int getHeight() const {
-            return height(root);
-        }
-
-        void clear() {
-            destroy(root);
-            root = nullptr;
-            count = 0;
-        }
-    };
+template<typename K,typename V> class AVLTree {
+    struct Node {K key;V value;int height;Node* left;Node* right;};
+    Node* root=nullptr;int count=0;
+    int height(Node* n)const{return n?n->height:0;}
+    void updateHeight(Node* n){int l=height(n->left),r=height(n->right);n->height=1+(l>r?l:r);}
+    int balance(Node* n)const{return height(n->left)-height(n->right);}
+    Node* rotateRight(Node* y){auto x=y->left;y->left=x->right;x->right=y;updateHeight(y);updateHeight(x);return x;}
+    Node* rotateLeft(Node* x){auto y=x->right;x->right=y->left;y->left=x;updateHeight(x);updateHeight(y);return y;}
+    Node* rebalance(Node* n){updateHeight(n);if(balance(n)>1){if(balance(n->left)<0)n->left=rotateLeft(n->left);return rotateRight(n);}if(balance(n)<-1){if(balance(n->right)>0)n->right=rotateRight(n->right);return rotateLeft(n);}return n;}
+    Node* insertNode(Node* n,const K& k,const V& v){if(!n){++count;return new Node{k,v,1,nullptr,nullptr};}if(k<n->key)n->left=insertNode(n->left,k,v);else if(k>n->key)n->right=insertNode(n->right,k,v);else{n->value=v;return n;}return rebalance(n);}
+    Node* removeNode(Node* n,const K& k){if(!n)return nullptr;if(k<n->key)n->left=removeNode(n->left,k);else if(k>n->key)n->right=removeNode(n->right,k);else{if(!n->left||!n->right){auto child=n->left?n->left:n->right;delete n;--count;return child;}auto p=n->right;while(p->left)p=p->left;n->key=p->key;n->value=p->value;n->right=removeNode(n->right,n->key);}return rebalance(n);}
+    Node* findNode(const K& k)const{auto n=root;while(n&&n->key!=k)n=k<n->key?n->left:n->right;return n;}
+    void destroy(Node* n){if(n){destroy(n->left);destroy(n->right);delete n;}}
+    Node* clone(const Node* n){return n?new Node{n->key,n->value,n->height,clone(n->left),clone(n->right)}:nullptr;}
+    template<typename F>void inOrder(const Node* n,F& f)const{if(n){inOrder(n->left,f);f(n->key,n->value);inOrder(n->right,f);}}
+public:
+    AVLTree()=default;AVLTree(const AVLTree& other):root(clone(other.root)),count(other.count){}
+    AVLTree& operator=(const AVLTree& other){if(this!=&other){clear();root=clone(other.root);count=other.count;}return *this;}
+    ~AVLTree(){clear();}
+    void put(const K& k,const V& v){root=insertNode(root,k,v);}
+    V* find(const K& k){auto n=findNode(k);return n?&n->value:nullptr;}
+    const V* find(const K& k)const{auto n=findNode(k);return n?&n->value:nullptr;}
+    bool remove(const K& k){int old=count;root=removeNode(root,k);return count<old;}
+    template<typename F>void forEach(F f)const{inOrder(root,f);}
+    int size()const{return count;}int getHeight()const{return height(root);}
+    void clear(){destroy(root);root=nullptr;count=0;}
+};
 }

@@ -1,11 +1,8 @@
 #pragma once
-#include "../core/Commit.h"
-
+#include <string>
 namespace algorithms {
-    class Hasher {
-        static std::string digest(const std::string& type, const std::string& bytes);
-    public:
-        static std::string blob(const std::string& bytes) { return digest("blob", bytes); }
-        static std::string commit(const core::Commit& c);
-    };
+class Hasher {
+public:
+    static std::string hash(const std::string& type, const std::string& content);
+};
 }

@@ -1,40 +1,26 @@
 #pragma once
 #include "WorkspaceService.h"
-
 namespace service {
-    class BranchService {
-        core::Repository& r;
-        core::IStorage& disk;
-        WorkspaceService& work;
-    public:
-        BranchService(core::Repository& repo, core::IStorage& storage, WorkspaceService& w)
-            : r(repo), disk(storage), work(w) {}
-
-        string list() const {
-            string out;
-            for (const auto& name : r.branches.listBranches())
-                out += (name == r.branch ? "* " : "  ") + name + "\n";
-            return out;
-        }
-
-        void create(const string& name) {
-            core::require(!r.branch.empty() && !r.head().empty(), "Need a branch with a commit");
-            core::require(core::validName(name) && !r.refs.contains(name), "Invalid or duplicate branch");
-            core::Branch b{name, r.head(), r.branch, r.head()};
-            r.setBranch(b);
-            disk.saveRef(b);
-        }
-
-        void checkout(const string& target) {
-            work.clean();
-            core::require(r.commits.size() > 0, "No commits yet");
-            bool named = r.refs.contains(target);
-            string id = named ? r.refs.get(target) : target;
-            core::require(named || !id.empty(), "Empty target");
-            work.checkout(r.current(), r.files(id));
-            r.branch = named ? target : "";
-            r.detached = named ? "" : id;
-            disk.saveHead(r);
-        }
-    };
+class BranchService {
+    core::Repository& repo;storage::IRepositoryStorage& disk;WorkspaceService& workspace;
+public:
+    BranchService(core::Repository& r,storage::IRepositoryStorage& d,WorkspaceService& w):repo(r),disk(d),workspace(w){}
+    static void validateName(const std::string& name){if(name.empty())throw core::VcsException("Invalid branch name");for(char c:name)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'))throw core::VcsException("Invalid branch name");}
+    std::string list()const{
+        std::string out;
+        auto render=[&](auto&& self,const datastructures::BranchTree::Node* node,const std::string& prefix,const std::string& connector)->void{
+            if(!node)return;out+=prefix+connector+(!repo.detached&&node->name==repo.head?"* ":"  ")+node->name;
+            if(node->parent)out+=" [fork: "+node->forkCommitId+"]";out+="\n";
+            auto next=prefix+(connector=="|-- "?"|   ":connector=="`-- "?"    ":"");
+            for(int i=0;i<node->children.size();++i)self(self,node->children.get(i),next,i==node->children.size()-1?"`-- ":"|-- ");
+        };
+        render(render,repo.branches.find("main"),"","");return out;
+    }
+    std::string branch(const std::string& name){validateName(name);if(repo.detached||repo.headId().empty())throw core::VcsException("Cannot create branch before first commit or in Detached HEAD");if(repo.merge.active())throw core::VcsException("Merge in progress");auto tip=repo.headId();repo.branches.addBranch(name,repo.head,tip);repo.refs.put(name,tip);disk.save(repo);return "Created branch "+name+"\n";}
+    std::string checkout(const std::string& target){
+        if(repo.commits.size()==0)throw core::VcsException("No commits yet");if(repo.merge.active())throw core::VcsException("Merge in progress");workspace.requireClean();
+        bool branch=repo.refs.contains(target);auto id=branch?repo.refs.get(target):target;const auto& c=repo.getCommit(id);
+        workspace.restoreSnapshot(repo.current(),&c);repo.detached=!branch;repo.head=target;disk.save(repo);return branch?"Switched to branch '"+target+"'\n":"Detached HEAD at "+target+"\n";
+    }
+};
 }

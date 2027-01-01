@@ -1,163 +1,23 @@
 #pragma once
 #include "../core/VcsException.h"
-
 namespace datastructures {
-
-    template<typename K, typename V>
-    class MyHashMap {
-    private:
-        struct Node {
-            K key;
-            V value;
-            Node* next;
-        };
-
-        Node** buckets;
-        int capacity;
-        int count;
-
-        int hash(const K& key, int cap) const {
-            unsigned long long h = 0;
-
-            for (unsigned char c : key)
-                h = h * 31 + c;
-
-            return h % cap;
-        }
-
-        Node* find(const K& key) const {
-            Node* current = buckets[hash(key, capacity)];
-
-            while (current) {
-                if (current->key == key)
-                    return current;
-
-                current = current->next;
-            }
-            return nullptr;
-        }
-
-        void grow() {
-            int newCapacity = capacity * 2;
-            Node** newBuckets = new Node * [newCapacity]();
-
-            for (int i = 0; i < capacity; i++) {
-                Node* current = buckets[i];
-
-                while (current) {
-                    Node* next = current->next;
-                    int index = hash(current->key, newCapacity);
-
-                    current->next = newBuckets[index];
-                    newBuckets[index] = current;
-                    current = next;
-                }
-            }
-
-            delete[] buckets;
-            buckets = newBuckets;
-            capacity = newCapacity;
-        }
-
-    public:
-        MyHashMap() {
-            capacity = 8;
-            count = 0;
-            buckets = new Node * [capacity]();
-        }
-
-        MyHashMap(const MyHashMap& other)
-            : MyHashMap() {
-            for (int i = 0; i < other.capacity; i++)
-                for (Node* p = other.buckets[i]; p; p = p->next)
-                    put(p->key, p->value);
-        }
-
-        MyHashMap& operator=(const MyHashMap& other) {
-            if (this != &other) {
-                clear();
-
-                for (int i = 0; i < other.capacity; i++)
-                    for (Node* p = other.buckets[i]; p; p = p->next)
-                        put(p->key, p->value);
-            }
-            return *this;
-        }
-
-        ~MyHashMap() {
-            clear();
-            delete[] buckets;
-        }
-
-        void put(const K& key, const V& value) {
-            Node* existing = find(key);
-
-            if (existing) {
-                existing->value = value;
-                return;
-            }
-
-            if (count + 1 > capacity * 3 / 4)
-                grow();
-
-            int index = hash(key, capacity);
-
-            buckets[index] = new Node{
-                key, value, buckets[index]
-            };
-
-            count++;
-        }
-
-        const V& get(const K& key) const {
-            Node* node = find(key);
-
-            if (!node)
-                throw core::VcsException("Key not found");
-
-            return node->value;
-        }
-
-        bool contains(const K& key) const {
-            return find(key) != nullptr;
-        }
-
-        bool remove(const K& key) {
-            int index = hash(key, capacity);
-            Node* current = buckets[index];
-            Node* prev = nullptr;
-
-            while (current) {
-                if (current->key == key) {
-                    if (prev)
-                        prev->next = current->next;
-                    else
-                        buckets[index] = current->next;
-
-                    delete current;
-                    count--;
-                    return true;
-                }
-
-                prev = current;
-                current = current->next;
-            }
-            return false;
-        }
-
-        int size() const {
-            return count;
-        }
-
-        void clear() {
-            for (int i = 0; i < capacity; i++) {
-                while (buckets[i]) {
-                    Node* old = buckets[i];
-                    buckets[i] = old->next;
-                    delete old;
-                }
-            }
-            count = 0;
-        }
-    };
+template<typename K, typename V> class MyHashMap {
+    struct Node { K key; V value; Node* next; };
+    int capacity=8, count=0; Node** buckets = new Node*[8]{};
+    int hash(const K& key,int cap) const { unsigned long long h=0; for(unsigned char c:key) h=h*31+c; return h%cap; }
+    Node* find(const K& key) const { for(auto p=buckets[hash(key,capacity)];p;p=p->next) if(p->key==key) return p; return nullptr; }
+    void grow() { int cap=capacity*2; auto next=new Node*[cap]{}; for(int i=0;i<capacity;++i) { auto p=buckets[i]; while(p) { auto old=p; p=p->next; int j=hash(old->key,cap); old->next=next[j]; next[j]=old; }} delete[] buckets; buckets=next; capacity=cap; }
+public:
+    MyHashMap()=default;
+    MyHashMap(const MyHashMap& other):MyHashMap() { other.forEach([&](const K& k,const V& v){put(k,v);}); }
+    MyHashMap& operator=(const MyHashMap& other) { if(this!=&other){clear(); other.forEach([&](const K& k,const V& v){put(k,v);});} return *this; }
+    ~MyHashMap(){clear();delete[] buckets;}
+    void put(const K& k,const V& v){ if(auto p=find(k)){p->value=v;return;} if(count+1>capacity*3/4)grow();int i=hash(k,capacity);buckets[i]=new Node{k,v,buckets[i]};++count; }
+    const V& get(const K& k) const {auto p=find(k);if(!p)throw core::VcsException("Key not found");return p->value;}
+    bool contains(const K& k)const{return find(k)!=nullptr;}
+    bool remove(const K& k){int i=hash(k,capacity);Node** p=&buckets[i];while(*p){if((*p)->key==k){auto old=*p;*p=old->next;delete old;--count;return true;}p=&(*p)->next;}return false;}
+    int size()const{return count;}
+    template<typename F> void forEach(F visit)const{for(int i=0;i<capacity;++i)for(auto p=buckets[i];p;p=p->next)visit(p->key,p->value);}
+    void clear(){for(int i=0;i<capacity;++i)while(buckets[i]){auto old=buckets[i];buckets[i]=old->next;delete old;}count=0;}
+};
 }
